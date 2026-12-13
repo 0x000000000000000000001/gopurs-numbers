@@ -1,5 +1,8 @@
+package format
+
 import (
-	"fmt"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -9,15 +12,50 @@ func trimExp(s string) string {
 	return s
 }
 
-func ToExponentialNative(fractionDigits int, n float64) string {
-	return trimExp(fmt.Sprintf("%.*e", fractionDigits, n))
+func formatNonFinite(n float64) (string, bool) {
+	if math.IsNaN(n) {
+		return "NaN", true
+	}
+	if math.IsInf(n, 1) {
+		return "Infinity", true
+	}
+	if math.IsInf(n, -1) {
+		return "-Infinity", true
+	}
+	return "", false
 }
-func ToFixedNative(fractionDigits int, n float64) string {
-	return fmt.Sprintf("%.*f", fractionDigits, n)
+
+func normalizeZero(n float64) float64 {
+	if n == 0 {
+		return 0
+	}
+	return n
 }
-func ToPrecisionNative(precision int, n float64) string {
-	return trimExp(fmt.Sprintf("%.*g", precision, n))
+
+func ToExponentialNative(fractionDigits int64, n float64) string {
+	if s, ok := formatNonFinite(n); ok {
+		return s
+	}
+	return trimExp(strconv.FormatFloat(normalizeZero(n), 'e', int(fractionDigits), 64))
 }
+
+func ToFixedNative(fractionDigits int64, n float64) string {
+	if s, ok := formatNonFinite(n); ok {
+		return s
+	}
+	return strconv.FormatFloat(normalizeZero(n), 'f', int(fractionDigits), 64)
+}
+
+func ToPrecisionNative(precision int64, n float64) string {
+	if s, ok := formatNonFinite(n); ok {
+		return s
+	}
+	return trimExp(strconv.FormatFloat(normalizeZero(n), 'g', int(precision), 64))
+}
+
 func ToString(n float64) string {
-	return fmt.Sprintf("%v", n)
+	if s, ok := formatNonFinite(n); ok {
+		return s
+	}
+	return trimExp(strconv.FormatFloat(normalizeZero(n), 'g', -1, 64))
 }

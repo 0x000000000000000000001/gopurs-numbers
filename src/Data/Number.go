@@ -1,3 +1,5 @@
+package numbers
+
 import (
 	"math"
 	"strconv"
@@ -11,12 +13,52 @@ func IsFinite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
-func FromStringImpl(str string, isFinite func(float64) bool, just func(float64) interface{}, nothing interface{}) interface{} {
-	val, err := strconv.ParseFloat(str, 64)
-	if err != nil {
+func isDecimalFloat(s string) bool {
+	n := len(s)
+	if n == 0 {
+		return false
+	}
+	i := 0
+	if s[i] == '+' || s[i] == '-' {
+		i++
+	}
+	hasDigits := false
+	for i < n && s[i] >= '0' && s[i] <= '9' {
+		hasDigits = true
+		i++
+	}
+	if i < n && s[i] == '.' {
+		i++
+		for i < n && s[i] >= '0' && s[i] <= '9' {
+			hasDigits = true
+			i++
+		}
+	}
+	if !hasDigits {
+		return false
+	}
+	if i < n && (s[i] == 'e' || s[i] == 'E') {
+		i++
+		if i < n && (s[i] == '+' || s[i] == '-') {
+			i++
+		}
+		expStart := i
+		for i < n && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		if i == expStart {
+			return false
+		}
+	}
+	return i == n
+}
+
+func FromStringImpl(str string, isFinite func(float64) bool, just func(float64) any, nothing any) any {
+	if !isDecimalFloat(str) {
 		return nothing
 	}
-	if math.IsNaN(val) || math.IsInf(val, 0) {
+	val, err := strconv.ParseFloat(str, 64)
+	if err != nil || !isFinite(val) {
 		return nothing
 	}
 	return just(val)

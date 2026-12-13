@@ -4,7 +4,7 @@ import Prelude
 
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Number ((%), abs, acos, asin, atan, atan2, ceil, cos, exp, floor, fromString, infinity, isFinite, isNaN, ln10, ln2, log10e, log2e, nan, pi, pow, round, sign, sin, sqrt, sqrt1_2, sqrt2, tan, tau, trunc)
-import Data.Number (log) as Num
+import Data.Number (log, max, min) as Num
 import Data.Number.Approximate (Fraction(..), Tolerance(..), eqAbsolute, eqRelative, (≅), (≇))
 import Data.Number.Format (precision, fixed, exponential, toStringWith, toString)
 import Effect (Effect)
@@ -16,6 +16,7 @@ main = do
   globalsTestCode
   numbersTestCode
   numericsTestCode
+  edgeCaseTestCode
 
 -- Test code for the `purescript-globals` repo before its' Number-related
 -- code was moved into this repo
@@ -482,3 +483,83 @@ numericsTestCode = do
 
   log "  log2e = 1.0 / ln2"
   log2e `assertApproxEqual` (1.0 / ln2)
+
+edgeCaseTestCode :: Effect Unit
+edgeCaseTestCode = do
+  log "Data.Number IEEE-754 edge cases (NaN, Infinity, -Infinity, -0.0)"
+  let negZero = -0.0
+  assert $ 1.0 / negZero == -infinity
+  assert $ 1.0 / 0.0 == infinity
+
+  assert $ isNaN (Num.max 1.0 nan)
+  assert $ isNaN (Num.max nan 1.0)
+  assert $ isNaN (Num.min 1.0 nan)
+  assert $ isNaN (Num.min nan 1.0)
+  assert $ 1.0 / Num.min negZero 0.0 == -infinity
+  assert $ 1.0 / Num.max negZero 0.0 == infinity
+
+  assert $ pow nan 0.0 == 1.0
+  assert $ isNaN (pow 2.0 nan)
+
+  assert $ isNaN (sign nan)
+  assert $ sign infinity == 1.0
+  assert $ sign (-infinity) == -1.0
+  assert $ 1.0 / sign negZero == -infinity
+  assert $ 1.0 / sign 0.0 == infinity
+
+  assert $ abs (-infinity) == infinity
+  assert $ 1.0 / abs negZero == infinity
+
+  assert $ isNaN (round nan)
+  assert $ round infinity == infinity
+  assert $ round (-infinity) == -infinity
+  assert $ 1.0 / round negZero == -infinity
+  assert $ 1.0 / trunc (-0.5) == -infinity
+  assert $ 1.0 / ceil (-0.5) == -infinity
+
+  assert $ isNaN (1.0 % 0.0)
+  assert $ isNaN (infinity % 2.0)
+  assert $ 5.0 % infinity == 5.0
+  assert $ (-5.0) % (-infinity) == -5.0
+
+  log "Data.Number.fromString edge cases"
+  assertEqual { expected: Just 0.5, actual: fromString ".5" }
+  assertEqual { expected: Just 5.0, actual: fromString "5." }
+  assertEqual { expected: Just 42.0, actual: fromString "+42" }
+  assertEqual { expected: Just (-3.5), actual: fromString "-3.5" }
+  assertEqual { expected: Just 0.0, actual: fromString "-0" }
+  assertEqual { expected: Just 1.2e-4, actual: fromString "1.2E-4" }
+  assertEqual { expected: Nothing, actual: fromString "-1e1000" }
+  assertEqual { expected: Nothing, actual: fromString "Infinity" }
+  assertEqual { expected: Nothing, actual: fromString "-Infinity" }
+  assertEqual { expected: Nothing, actual: fromString "NaN" }
+  assertEqual { expected: Nothing, actual: fromString "" }
+  assertEqual { expected: Nothing, actual: fromString "   " }
+  assertEqual { expected: Nothing, actual: fromString "." }
+  assertEqual { expected: Nothing, actual: fromString "+." }
+  assertEqual { expected: Nothing, actual: fromString "1_000" }
+  assertEqual { expected: Nothing, actual: fromString "0x1p4" }
+  assertEqual { expected: Nothing, actual: fromString "1e+" }
+
+  log "Data.Number.Format edge cases"
+  assertEqual { expected: "NaN", actual: toString nan }
+  assertEqual { expected: "Infinity", actual: toString infinity }
+  assertEqual { expected: "-Infinity", actual: toString (-infinity) }
+  assertEqual { expected: "0", actual: toString negZero }
+  assertEqual { expected: "1.2e-10", actual: toString 1.2e-10 }
+
+  assertEqual { expected: "NaN", actual: toStringWith (fixed 2) nan }
+  assertEqual { expected: "Infinity", actual: toStringWith (fixed 2) infinity }
+  assertEqual { expected: "-Infinity", actual: toStringWith (fixed 2) (-infinity) }
+  assertEqual { expected: "0.00", actual: toStringWith (fixed 2) negZero }
+  assertEqual { expected: "3", actual: toStringWith (fixed 0) 3.14159 }
+
+  assertEqual { expected: "NaN", actual: toStringWith (exponential 2) nan }
+  assertEqual { expected: "Infinity", actual: toStringWith (exponential 2) infinity }
+  assertEqual { expected: "-Infinity", actual: toStringWith (exponential 2) (-infinity) }
+  assertEqual { expected: "0.00e+0", actual: toStringWith (exponential 2) negZero }
+
+  assertEqual { expected: "NaN", actual: toStringWith (precision 3) nan }
+  assertEqual { expected: "Infinity", actual: toStringWith (precision 3) infinity }
+  assertEqual { expected: "-Infinity", actual: toStringWith (precision 3) (-infinity) }
+  assertEqual { expected: "0", actual: toStringWith (precision 3) negZero }
